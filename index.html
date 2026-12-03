@@ -443,7 +443,7 @@ const DEMO = {
   config:{negocio:'Bethel Imagen Studio',barbero:'Nicolás Cifuentes',
     saludo:'Bienvenido a Bethel.\n\nDiseñamos y transformamos tu imagen para ayudarte a encontrar tu mejor versión. Creemos que el estilo va más allá de un buen corte de cabello; por eso, te ofrecemos una experiencia integral de cuidado y asesoría masculina.\n\nTe acompañamos en el cuidado de tu cabello y piel, la elección de productos adecuados, el aprendizaje de técnicas para peinarte en casa y la construcción de un estilo que refleje tu personalidad.\n\nDesde tu imagen personal hasta tu forma de vestir, queremos brindarte las herramientas y la orientación necesarias para proyectar seguridad, autenticidad y estilo en cada momento.\n\nBethel: no se trata solo de cambiar tu imagen, sino de descubrir todo lo que puedes proyectar.',
     direccion:'Zipaquirá, Cundinamarca',whatsapp:'573023016193',dias_max:30,cancelar_horas:2,
-    breb_llave:'3023016193',breb_titular:'Nicolás Cifuentes',
+    breb_llave:'3023016193',breb_titular:'Nicolás Cifuentes',almuerzo:'13:00-14:00',
     merch_texto:'Ropa con la identidad de la casa. Sepárala aquí y recógela en el estudio o en tu próxima cita.',
     horario:{dom:'cerrado',lun:'10:00-19:00',mar:'10:00-19:00',mie:'10:00-19:00',jue:'10:00-19:00',vie:'10:00-19:00',sab:'10:00-19:00'}},
   services:[
@@ -540,6 +540,8 @@ function leerArchivo(file, max){
     img.src = url;
   });
 }
+/* Las fotos de Drive se piden al tamaño en que se muestran: menos peso, carga más rápida */
+const img = (u, w) => /^https:\/\/lh3\.googleusercontent\.com\/d\//.test(u) ? u.replace(/=w\d+$/, '') + '=w' + w : u;
 const sinPreview = a => a ? {nombre:a.nombre, tipo:a.tipo, data:a.data} : null;
 
 /* ================== API ================== */
@@ -565,7 +567,8 @@ function demoSlots(fecha, duracion){
   if (DEMO.bloqueos.some(b => b.fecha === fecha && !b.desde)) return [];
   const toM = x => { const [hh,mm] = x.split(':').map(Number); return hh*60+mm; };
   const [a,b] = h.split('-'); const seed = parseF(fecha).getUTCDate();
-  const busy = [[toM(a) + (seed%4)*30, toM(a) + (seed%4)*30 + 60], [toM('14:00') + (seed%3)*15, toM('15:30') + (seed%3)*15]];
+  const busy = [[toM(a) + (seed%4)*30, toM(a) + (seed%4)*30 + 60], [toM('15:00') + (seed%3)*15, toM('16:00') + (seed%3)*15]];
+  const alm = /^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/.exec(String(DEMO.config.almuerzo || '').replace(/\s/g,''));
   DEMO.bloqueos.filter(x => x.fecha === fecha && x.desde).forEach(x => busy.push([toM(x.desde), toM(x.hasta)]));
   DEMO.citas.filter(c => c.fecha === fecha && c.estado === 'Confirmada').forEach(c => busy.push([toM(c.hora), toM(c.fin)]));
   const now = ahoraBogota();
@@ -573,6 +576,7 @@ function demoSlots(fecha, duracion){
   const out = [];
   for (let s = toM(a); s + duracion <= toM(b); s += 15){
     if (s < ahora) continue;
+    if (alm && s < toM(alm[2]) && s + duracion > toM(alm[1])) continue;
     if (busy.some(([x,y]) => s < y + 10 && s + duracion + 10 > x)) continue;
     out.push(String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'));
   }
@@ -588,7 +592,7 @@ async function demoGet(p){
 function demoAdmin(){
   if (!DEMO.stats) DEMO.stats = statsDemo();
   const conf = {saludo:DEMO.config.saludo, direccion:DEMO.config.direccion, whatsapp:DEMO.config.whatsapp, sitio_web:'', margen_min:'10', anticipacion_min:'60',
-    dias_max:String(DEMO.config.dias_max), cancelar_horas:String(DEMO.config.cancelar_horas), breb_llave:DEMO.config.breb_llave, breb_titular:DEMO.config.breb_titular, merch_texto:DEMO.config.merch_texto};
+    dias_max:String(DEMO.config.dias_max), cancelar_horas:String(DEMO.config.cancelar_horas), breb_llave:DEMO.config.breb_llave, breb_titular:DEMO.config.breb_titular, merch_texto:DEMO.config.merch_texto, almuerzo:DEMO.config.almuerzo};
   DIAS.forEach(d => conf['horario_'+d] = DEMO.config.horario[d]);
   return JSON.parse(JSON.stringify({ok:true, hoy:hoyBogota(), services:DEMO.services, categorias:DEMO.categorias, productos:DEMO.productos, config:conf, bloqueos:DEMO.bloqueos,
     citas:DEMO.citas.filter(c => c.estado === 'Confirmada'), pedidos:DEMO.pedidos.filter(p => p.estado === 'Pendiente' || p.cerrado), stats:DEMO.stats}));
@@ -690,7 +694,7 @@ function pie(){
   const abiertos = DIAS.filter(d => c.horario[d] && c.horario[d] !== 'cerrado');
   const rango = abiertos.length ? `${DIAS_CORTO[DIAS.indexOf(abiertos[0])]} a ${DIAS_CORTO[DIAS.indexOf(abiertos[abiertos.length-1])]} · ${c.horario[abiertos[0]].replace('-', ' a ')}` : '';
   return `<footer>
-    <div>${esc(c.direccion)}</div><div>${esc(rango)}</div>
+    <div>${esc(c.direccion)}</div><div>${esc(rango)}</div>${c.almuerzo ? `<div>Almuerzo: ${c.almuerzo.split('-').map(x => hora12(x.trim())).join(' a ')}</div>` : ''}
     <a class="hope glass" href="${HOPE_URL}" target="_blank" rel="noopener" aria-label="Desarrollado por Hope, conoce el estudio">
       <span>Desarrollado por</span><img src="${HOPE_LOGO}" alt="hope" width="29" height="20"><span>Julieth Rivera</span>
     </a><a class="secreto" href="#nicolas" aria-label="Acceso">${svg(I.llave, 1.8)}</a>
@@ -779,7 +783,7 @@ function pintarProductos(){
     const f = p.fotos.length ? p.fotos : [prendaSVG('camiseta', '#46454B', '#3A3A3E', 'BETHEL')];
     const etq = p.stock <= 0 ? '<span class="etq agotado">Agotado</span>' : p.stock <= 2 ? `<span class="etq">Últimas ${p.stock}</span>` : '';
     return `<button class="prod glass rv ${p.stock <= 0 ? 'sin-stock' : ''}" style="--i:${k}" data-id="${esc(p.id)}" aria-label="${esc(p.nombre)}, ${money(p.precio)}">
-      <div class="foto"><img src="${esc(f[0])}" alt="" loading="lazy">${f[1] ? `<img class="b" src="${esc(f[1])}" alt="" loading="lazy">` : ''}${etq}
+      <div class="foto"><img src="${esc(img(f[0], 520))}" alt="" loading="lazy" decoding="async">${f[1] ? `<img class="b" src="${esc(img(f[1], 520))}" alt="" loading="lazy" decoding="async">` : ''}${etq}
         ${f.length > 1 ? `<div class="puntos">${f.map(() => '<i></i>').join('')}</div>` : ''}</div>
       <div class="info"><h3>${esc(p.nombre)}</h3><div class="ref">${p.referencia ? 'Ref. ' + esc(p.referencia) + ' · ' : ''}${esc(nombreCat(p.categoria))}</div><div class="precio">${money(p.precio)}</div></div>
     </button>`;
@@ -819,7 +823,7 @@ function vInicio(){
     S.servicio = nuevo;
     $$('.serv').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
     if (navigator.vibrate) try { navigator.vibrate(8); } catch(e){}
-    barraInicio();
+    barraInicio(); preCargarSlots();
   });
   $$('.tag').forEach(b => b.onclick = () => {
     S.cat = b.dataset.c; $$('.tag').forEach(x => x.classList.toggle('on', x === b));
@@ -836,7 +840,7 @@ function barraInicio(){
     ${a ? `<label class="extra"><input type="checkbox" id="chkExtra" ${S.extra ? 'checked' : ''}><span>Agregar ${esc(a.nombre.toLowerCase())}</span><em>+${dur(a.duracion)} · ${money(a.precio)}</em></label>` : ''}
     <div class="resumen"><div><b>${esc(sel.nombre)}</b><small>${dur(sel.duracion)}</small></div><span class="total">${money(sel.precio)}</span></div>
     <button class="btn" id="irReserva">Elegir día y hora</button>`);
-  const chk = $('#chkExtra'); if (chk) chk.onchange = () => { S.extra = chk.checked; S.slots = null; S.hora = null; barraInicio(); };
+  const chk = $('#chkExtra'); if (chk) chk.onchange = () => { S.extra = chk.checked; S.slots = null; S.hora = null; barraInicio(); preCargarSlots(); };
   $('#irReserva').onclick = () => { location.hash = '#reservar'; };
 }
 
@@ -853,8 +857,8 @@ function vPrenda(id){
     ${marca(true)}
     <div class="vista-prenda">
       <div>
-        <div class="galeria glass rv"><div class="pista" id="pista">${f.map(u => `<img src="${esc(u)}" alt="${esc(p.nombre)}">`).join('')}</div></div>
-        ${f.length > 1 ? `<div class="miniaturas">${f.map((u,i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="Foto ${i+1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
+        <div class="galeria glass rv"><div class="pista" id="pista">${f.map((u,i) => `<img src="${esc(img(u, 1000))}" alt="${esc(p.nombre)}" ${i ? 'loading="lazy"' : ''} decoding="async">`).join('')}</div></div>
+        ${f.length > 1 ? `<div class="miniaturas">${f.map((u,i) => `<button class="${i ? '' : 'on'}" data-i="${i}" aria-label="Foto ${i+1}"><img src="${esc(img(u, 140))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
       </div>
       <form class="ficha glass rv" style="--i:1" id="fprenda" novalidate>
         <div><div class="sub">${esc(nombreCat(p.categoria))}${p.referencia ? ' · Ref. ' + esc(p.referencia) : ''}</div><h1>${esc(p.nombre)}</h1></div>
@@ -909,6 +913,21 @@ function vPrenda(id){
 }
 
 /* ================== VISTA: RESERVA ================== */
+/* Horarios: se guardan 60 s y se piden por adelantado al elegir el servicio */
+const SLOTS = {};
+function pedirSlots(fecha, servicio, extra, forzar){
+  const k = fecha + '|' + servicio + '|' + (extra || '');
+  const h = SLOTS[k];
+  if (!forzar && h && Date.now() - h.t < 60000) return h.p;
+  const p = apiGet({action:'slots', fecha, servicio, complemento:extra || ''}).then(j => j.slots);
+  SLOTS[k] = {t:Date.now(), p}; p.catch(() => { delete SLOTS[k]; });
+  return p;
+}
+function preCargarSlots(){
+  if (!S.servicio || S.demo) return;
+  const d = diasDisponibles().find(x => x.abierto); if (!d) return;
+  pedirSlots(d.f, S.servicio.id, seleccionActual().extraId).catch(() => {});
+}
 function diasDisponibles(){
   const c = S.config; const hoy = c.hoy || hoyBogota(); const out = [];
   for (let i = 0; i <= c.dias_max; i++){
@@ -957,9 +976,9 @@ async function cargarHoras(){
     const pedida = S.fecha;
     try {
       const sel = seleccionActual();
-      const j = await apiGet({action:'slots', fecha:S.fecha, servicio:S.servicio.id, complemento:sel.extraId});
+      const slots = await pedirSlots(S.fecha, S.servicio.id, sel.extraId);
       if (pedida !== S.fecha) return;
-      S.slots = j.slots;
+      S.slots = slots;
     } catch (e) { box.innerHTML = `<div class="vacio glass">No pudimos cargar los horarios. Intenta de nuevo.</div>`; return; }
   }
   if (!S.slots.length && S.autoFecha && S.fecha === hoyBogota()){
@@ -1009,7 +1028,7 @@ function vDatos(scroll){
     } catch (e) {
       err.textContent = e.message || 'No pudimos agendar. Intenta de nuevo.'; err.hidden = false;
       btn.disabled = false; btn.textContent = 'Confirmar cita';
-      if (/ocupa/i.test(e.message || '')){ S.slots = null; S.hora = null; actualizarPasos(); cargarHoras(); }
+      if (/ocupa/i.test(e.message || '')){ Object.keys(SLOTS).forEach(k => delete SLOTS[k]); S.slots = null; S.hora = null; actualizarPasos(); cargarHoras(); }
     }
   };
   if (scroll) box.scrollIntoView({behavior:'smooth', block:'start'});
@@ -1285,7 +1304,7 @@ function pMerch(){
     const pintarSlots = () => {
       const fs = fotos();
       f.querySelectorAll('.foto-slot').forEach(sl => { const i = Number(sl.dataset.i);
-        sl.innerHTML = (fs[i] ? `<img src="${esc(fs[i])}" alt=""><span class="x" data-quitar="${i}" role="button" aria-label="Quitar foto">×</span>` : `+ Foto ${i+1}`) + '<input type="file" accept="image/*">';
+        sl.innerHTML = (fs[i] ? `<img src="${esc(img(fs[i], 240))}" alt="" loading="lazy"><span class="x" data-quitar="${i}" role="button" aria-label="Quitar foto">×</span>` : `+ Foto ${i+1}`) + '<input type="file" accept="image/*">';
         const inp = sl.querySelector('input'); const x = sl.querySelector('.x');
         if (x) x.onclick = e => { e.preventDefault(); e.stopPropagation(); const L = fotos(); L.splice(i, 1); f.dataset.fotos = JSON.stringify(L); pintarSlots(); };
         inp.onchange = async () => {
@@ -1338,6 +1357,8 @@ function pAjustes(){
       <div class="fila"><div class="campo"><label>Llave Bre-B</label><input name="breb_llave" value="${esc(c.breb_llave)}"></div>
         <div class="campo"><label>Titular de la llave</label><input name="breb_titular" value="${esc(c.breb_titular)}"></div></div>
       <div class="campo"><label>Texto de Bethel Merch</label><textarea name="merch_texto" rows="2">${esc(c.merch_texto)}</textarea></div>
+      <div class="campo"><label>Hora de almuerzo (todos los días)</label><input name="almuerzo" value="${esc(c.almuerzo || '')}" placeholder="13:00-14:00"></div>
+      <p class="nota">En ese rango no se pueden agendar citas. Déjalo vacío si un día no almuerzas a hora fija.</p>
       <p class="nota">Horario por día: escribe por ejemplo 10:00-19:00, o la palabra cerrado.</p>
       <div class="fila">${DIAS.slice(1).concat('dom').map(d => `<div class="campo"><label>${cap(DIAS_LARGO[DIAS.indexOf(d)])}</label><input name="horario_${d}" value="${esc(c['horario_' + d])}"></div>`).join('')}</div>
       <div class="fila">
@@ -1420,7 +1441,7 @@ function pIndicadores(){
 /* ================== ARRANQUE ================== */
 async function recargarPublico(){
   const j = await apiGet({action:'services'});
-  S.config = j.config; S.services = j.services; S.categorias = j.categorias || []; S.productos = j.productos || [];
+  aplicarCatalogo(j); if (!S.demo) guardarLocal(j);
   if (S.servicio) S.servicio = S.services.find(x => x.id === S.servicio.id) || null;
 }
 function router(){
@@ -1434,18 +1455,37 @@ function router(){
   if (h.startsWith('#prenda/')) return vPrenda(decodeURIComponent(h.slice(8)));
   vInicio();
 }
-async function init(){
-  $('#app').innerHTML = `${marca(false)}<div class="vacio glass rv" style="margin-top:24px">Cargando…</div>`;
+/* El catálogo se guarda en el navegador: la página abre al instante y se actualiza por detrás */
+const CLAVE_LOCAL = 'bis_catalogo_v2';
+function aplicarCatalogo(j){ S.config = j.config; S.services = j.services; S.categorias = j.categorias || []; S.productos = j.productos || []; }
+function leerLocal(){ try { const o = JSON.parse(localStorage.getItem(CLAVE_LOCAL) || 'null'); return o && Date.now() - o.t < 7*864e5 ? o.j : null; } catch(e){ return null; } }
+function guardarLocal(j){ try { localStorage.setItem(CLAVE_LOCAL, JSON.stringify({t:Date.now(), j})); } catch(e){} }
+async function pedirCatalogo(){
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 15000);
   try {
-    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);
-    const r = await fetch(API_URL + '?action=services', {redirect:'follow', signal:ctrl.signal}); clearTimeout(t);
-    const j = await r.json(); if (!j.ok) throw new Error(j.error);
-    S.config = j.config; S.services = j.services; S.categorias = j.categorias || []; S.productos = j.productos || [];
-  } catch (e) {
-    S.demo = true; $('#demo').hidden = false;
-    const j = await demoGet({action:'services'}); S.config = j.config; S.services = j.services; S.categorias = j.categorias; S.productos = j.productos;
-  }
+    const r = await fetch(API_URL + '?action=services', {redirect:'follow', signal:ctrl.signal});
+    const j = await r.json(); if (!j.ok) throw new Error(j.error); return j;
+  } finally { clearTimeout(t); }
+}
+async function init(){
   window.addEventListener('hashchange', router);
+  const local = leerLocal();
+  if (local){
+    local.config.hoy = hoyBogota(); aplicarCatalogo(local); router();
+    pedirCatalogo().then(j => {
+      guardarLocal(j);
+      const cambio = JSON.stringify({...j, config:{...j.config, hoy:''}}) !== JSON.stringify({...local, config:{...local.config, hoy:''}});
+      aplicarCatalogo(j);
+      if (cambio && (location.hash === '' || location.hash === '#') && !S.servicio){ const y = window.scrollY; vInicio(); window.scrollTo(0, y); }
+    }).catch(() => {});
+    return;
+  }
+  $('#app').innerHTML = `${marca(false)}<div class="vacio glass rv" style="margin-top:24px">Cargando…</div>`;
+  try { const j = await pedirCatalogo(); aplicarCatalogo(j); guardarLocal(j); }
+  catch (e) {
+    S.demo = true; $('#demo').hidden = false;
+    aplicarCatalogo(await demoGet({action:'services'}));
+  }
   router();
 }
 init();
