@@ -216,6 +216,11 @@ h2.t::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(2
 .resumen{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:0 6px}
 .resumen b{font-family:var(--display);font-weight:500;font-size:17px}
 .resumen small{color:var(--piedra);display:block;font-size:13px}
+.resumen .der{display:flex;align-items:center;gap:10px}
+.quitar{all:unset;cursor:pointer;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--hueso-2);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);transition:background .2s}
+.quitar:hover{background:rgba(255,255,255,.16);color:var(--hueso)}
+.quitar:focus-visible{outline:2px solid var(--laton);outline-offset:2px}
+.quitar svg{width:16px;height:16px}
 .total{font-family:var(--display);font-size:22px;color:var(--laton-2);white-space:nowrap}
 .extra{display:flex;align-items:center;gap:12px;border-radius:18px;padding:12px 14px;cursor:pointer;font-size:14.5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
 .extra input{width:20px;height:20px;accent-color:var(--laton);flex:none}
@@ -819,7 +824,8 @@ function vInicio(){
   const irM = $('#irMerch'); if (irM) irM.onclick = e => { e.preventDefault(); $('#merch').scrollIntoView({behavior:'smooth'}); };
   $$('.serv').forEach(b => b.onclick = () => {
     const nuevo = S.services.find(x => x.id === b.dataset.id);
-    if (!S.servicio || S.servicio.id !== nuevo.id){ S.extra = false; S.fecha = null; S.hora = null; S.slots = null; }
+    if (S.servicio && S.servicio.id === nuevo.id) return quitarServicio(); // tocarlo otra vez lo desmarca
+    S.extra = false; S.fecha = null; S.hora = null; S.slots = null;
     S.servicio = nuevo;
     $$('.serv').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
     if (navigator.vibrate) try { navigator.vibrate(8); } catch(e){}
@@ -833,15 +839,21 @@ function vInicio(){
   barraInicio();
   if (S.volverMerch){ S.volverMerch = false; setTimeout(() => { const m = $('#merch'); if (m) m.scrollIntoView(); }, 30); }
 }
+function quitarServicio(){
+  S.servicio = null; S.extra = false; S.fecha = null; S.hora = null; S.slots = null;
+  $$('.serv').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+  barra('');
+}
 function barraInicio(){
   if (!S.servicio) return barra('');
   const a = extraDisponible(); const sel = seleccionActual();
   barra(`
     ${a ? `<label class="extra"><input type="checkbox" id="chkExtra" ${S.extra ? 'checked' : ''}><span>Agregar ${esc(a.nombre.toLowerCase())}</span><em>+${dur(a.duracion)} · ${money(a.precio)}</em></label>` : ''}
-    <div class="resumen"><div><b>${esc(sel.nombre)}</b><small>${dur(sel.duracion)}</small></div><span class="total">${money(sel.precio)}</span></div>
+    <div class="resumen"><div><b>${esc(sel.nombre)}</b><small>${dur(sel.duracion)}</small></div><div class="der"><span class="total">${money(sel.precio)}</span><button class="quitar" id="quitarServ" type="button" aria-label="Quitar servicio seleccionado">${svg('<path d="M6 6l12 12M18 6 6 18"/>', 2)}</button></div></div>
     <button class="btn" id="irReserva">Elegir día y hora</button>`);
   const chk = $('#chkExtra'); if (chk) chk.onchange = () => { S.extra = chk.checked; S.slots = null; S.hora = null; barraInicio(); preCargarSlots(); };
   $('#irReserva').onclick = () => { location.hash = '#reservar'; };
+  $('#quitarServ').onclick = quitarServicio;
 }
 
 /* ================== VISTA: PRENDA ================== */
